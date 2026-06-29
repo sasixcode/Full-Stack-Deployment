@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>ShopFlux - Product Catalog</title>
+<style>
+:root { --bg:#0f172a; --card:#1e293b; --txt:#e2e8f0; --accent:#38bdf8; --accent-dark:#0ea5e9; }
+*{box-sizing:border-box;}
+body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(180deg,#020617 0,#0f172a 100%);color:var(--txt);}
+header{position:sticky;top:0;z-index:20;background:rgba(15,23,42,.96);backdrop-filter:blur(12px);border-bottom:1px solid rgba(148,163,184,.12);}
+.navbar{max-width:1180px;margin:0 auto;padding:0.9rem 1.25rem;display:flex;align-items:center;justify-content:space-between;gap:1rem;}
+.brand{font-weight:700;letter-spacing:.14em;color:var(--accent);}
+nav a{color:rgba(226,232,240,.78);text-decoration:none;margin-left:1rem;font-size:.95rem;}
+av a.active, nav a:hover{color:#fff;}
+main{max-width:1180px;margin:2rem auto;padding:0 1.25rem;}
+.section-hero, .section-grid{background:rgba(15,23,42,.8);border:1px solid rgba(148,163,184,.08);border-radius:24px;padding:2rem;backdrop-filter:blur(4px);}
+.section-hero h1{margin:0;font-size:clamp(2.1rem,4vw,3.6rem);line-height:1.05;}
+.section-hero p{margin:1rem 0 0;max-width:680px;color:rgba(226,232,240,.78);}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1.5rem;margin-top:1.5rem;}
+.card{background:var(--card);border:1px solid rgba(148,163,184,.08);border-radius:20px;overflow:hidden;display:flex;flex-direction:column;transition:transform .18s ease,box-shadow .18s ease;}
+.card:hover{transform:translateY(-4px);box-shadow:0 20px 60 rgba(15,23,42,.25);}
+.card img{width:100%;display:block;object-fit:cover;height:220px;}
+.card-body{padding:1.25rem;display:flex;flex:1;flex-direction:column;}
+.card-title{margin:0;font-size:1.1rem;}
+.card-meta{margin:.75rem 0 1rem;color:rgba(226,232,240,.75);font-size:.95rem;flex:1;}
+.card-footer{display:flex;align-items:center;justify-content:space-between;gap:.75rem;}
+.button, .pill{border:none;border-radius:999px;font-weight:600;cursor:pointer;}
+.button{padding:.82rem 1rem;background:var(--accent);color:#020617;transition:background .18s ease;}
+.button:hover{background:var(--accent-dark);}
+.pill{display:inline-flex;padding:.45rem .75rem;background:rgba(56,189,248,.12);color:var(--accent);}
+.filters{display:flex;flex-wrap:wrap;gap:.75rem;margin:1rem 0 0;}
+.search-bar{width:100%;max-width:420px;padding:.85rem 1rem;border-radius:999px;border:1px solid rgba(148,163,184,.18);background:rgba(255,255,255,.04);color:var(--txt);}
+aside{position:fixed;bottom:1rem;right:1rem;display:flex;gap:.65rem;flex-wrap:wrap;max-width:260px;}
+.badge{background:var(--accent);color:#020617;padding:.65rem .9rem;border-radius:999px;font-size:.92rem;font-weight:700;}
+@media(max-width:720px){.navbar{flex-direction:column;align-items:flex-start;}.aside{position:static;justify-content:flex-start;padding:0 1.25rem;margin-top:1rem;}}
+</style>
+</head>
+<body>
+<header>
+<div class="navbar">
+<div class="brand">ShopFlux</div>
+<nav>
+<a href="#home" data-route>Home</a>
+<a href="#catalog" data-route>Catalog</a>
+<a href="#cart" data-route>Cart</a>
+</nav>
+</div>
+</header>
+<main id="app"></main>
+<aside id="status"></aside>
+<script>
+const products = [
+{ id:'p1', title:'Luna Ultra Sneakers', category:'Footwear', price:129, rating:4.8, image:'https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=900&q=60', description:'Lightweight athletic sneakers with responsive cushioning for daily runs and street style.'},
+{ id:'p2', title:'Aurora Travel Backpack', category:'Accessories', price:79, rating:4.7, image:'https://images.unsplash.com/photo-1519985176271-adb1088fa94c?auto=format&fit=crop&w=900&q=60', description:'Tech-ready backpack with padded laptop compartment and water-resistant shell.'},
+{ id:'p3', title:'Nexus Smartwatch', category:'Wearables', price:199, rating:4.6, image:'https://images.unsplash.com/photo-1516574187841-cb9cc2ca948b?auto=format&fit=crop&w=900&q=60', description:'Modern smartwatch with health tracking, notifications, and custom watchfaces.'},
+{ id:'p4', title:'Solace Denim Jacket', category:'Apparel', price:99, rating:4.5, image:'https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=900&q=60', description:'Premium denim jacket with soft cotton lining and tailored fit.'},
+{ id:'p5', title:'Ozone Wireless Earbuds', category:'Entertainment', price:69, rating:4.4, image:'https://images.unsplash.com/photo-1512496015851-a90fb38ba796?auto=format&fit=crop&w=900&q=60', description:'Noise-reducing earbuds with long battery life and quick charging.'},
+{ id:'p6', title:'Horizon Desk Lamp', category:'Home', price:55, rating:4.7, image:'https://images.unsplash.com/photo-1524758631624-e2822e304c36?auto=format&fit=crop&w=900&q=60', description:'Minimal smart lamp with adjustable color temperature and touch controls.'}
+];
+const cart = JSON.parse(localStorage.getItem('shopflux-cart')||'{}');
+const state = { query:'', category:'All' };
+const routes = { home: renderHome, catalog: renderCatalog, cart: renderCart, product: renderProduct };
+function renderHeader() {
+ const route = location.hash.slice(1).split('/')[0] || 'home';
+ document.querySelectorAll('[data-route]').forEach(link => {
+  link.classList.toggle('active', link.getAttribute('href')===`#${route}`);
+ });
+}
+function renderHome() {
+ document.getElementById('app').innerHTML = `
+<section class="section-hero">
+  <h1>ShopFlux: Modern E-commerce UI</h1>
+  <p>Explore a polished product catalog with client-side routing, dynamic filters, and a lightweight cart experience built for performance.</p>
+  <div class="filters">
+    <a class="button" href="#catalog">Browse Catalog</a>
+    <a class="button" href="#cart">View Cart</a>
+  </div>
+</section>
+<section class="section-grid">
+  <h2>Featured Products</h2>
+  <div class="grid">${products.slice(0,4).map(renderProductCard).join('')}</div>
+</section>`;
+}
+function renderCatalog() {
+ const unique = ['All',...new Set(products.map(p=>p.category))];
+ const filtered = products.filter(p => (state.category==='All'||p.category===state.category) && p.title.toLowerCase().includes(state.query.toLowerCase()));
+ document.getElementById('app').innerHTML = `
+<section class="section-hero">
+  <h1>Product Catalog</h1>
+  <p>Search by name, filter by category, and inspect product details without reloading the page.</p>
+  <input class="search-bar" id="search" placeholder="Search products" value="${state.query}"/>
+  <div class="filters">${unique.map(category=>`<button class="pill${state.category===category?' active':''}" data-category="${category}">${category}</button>`).join('')}</div>
+</section>
+<section class="section-grid">
+  <h2>Showing ${filtered.length} products</h2>
+  <div class="grid">${filtered.map(renderProductCard).join('')}</div>
+</section>`;
+ initCatalogInteractions();
+}
+function renderCart() {
+ const items = Object.values(cart);
+ const total = items.reduce((sum,item)=>sum+item.price*item.quantity,0);
+ document.getElementById('app').innerHTML = `
+<section class="section-hero">
+  <h1>Your Cart</h1>
+  <p>Review selected items, update quantities, or proceed to a checkout-ready summary.</p>
+</section>
+<section class="section-grid">
+  <h2>${items.length ? 'Cart Summary' : 'Empty Cart'}</h2>
+  ${items.length ? `
+  <div class="grid">${items.map(item=>`
+    <div class="card">
+      <img src="${item.image}" alt="${item.title}" loading="lazy"/>
+      <div class="card-body">
+        <h3 class="card-title">${item.title}</h3>
+        <p class="card-meta">${item.quantity} × $${item.price.toFixed(2)}</p>
+        <div class="card-footer">
+          <button class="button remove" data-id="${item.id}">Remove</button>
+          <span class="pill">$${(item.price*item.quantity).toFixed(2)}</span>
+        </div>
+      </div>
+    </div>`).join('')}</div>
+  <div class="section-hero" style="margin-top:1.5rem;">
+    <h2>Total: $${total.toFixed(2)}</h2>
+    <a class="button" href="#catalog">Continue Shopping</a>
+  </div>` : `<p style="margin-top:1rem;color:rgba(226,232,240,.78);">Add products from the catalog to see them here.</p>`}
+</section>`;
+ if(items.length) document.querySelectorAll('.remove').forEach(btn => btn.addEventListener('click', () => {
+  delete cart[btn.dataset.id]; persistCart(); render();
+ }));
+}
+function renderProduct() {
+ const id = location.hash.split('/')[1];
+ const product = products.find(p=>p.id===id) || products[0];
+ document.getElementById('app').innerHTML = `
+<section class="section-hero">
+  <h1>${product.title}</h1>
+  <p>${product.description}</p>
+  <div class="filters">
+    <span class="pill">${product.category}</span>
+    <span class="pill">Rating ${product.rating}</span>
+    <span class="pill">$${product.price.toFixed(2)}</span>
+    <a class="button" data-add="${product.id}">Add to Cart</a>
+  </div>
+</section>
+<section class="section-grid">
+  <div class="card">
+    <img src="${product.image}" alt="${product.title}" loading="lazy"/>
+    <div class="card-body">
+      <h2 class="card-title">${product.title}</h2>
+      <p class="card-meta">${product.description}</p>
+      <div class="card-footer">
+        <button class="button" data-add="${product.id}">Add to Cart</button>
+        <a class="pill" href="#catalog">Back to catalog</a>
+      </div>
+    </div>
+  </div>
+</section>`;
+ document.querySelectorAll('[data-add]').forEach(btn => btn.addEventListener('click', () => addToCart(product.id)));
+}
+function renderProductCard(product) {
+ return `
+<div class="card">
+  <img src="${product.image}" alt="${product.title}" loading="lazy"/>
+  <div class="card-body">
+    <h3 class="card-title">${product.title}</h3>
+    <p class="card-meta">${product.description}</p>
+    <div class="card-footer">
+      <span class="pill">${product.category}</span>
+      <button class="button" data-link="#product/${product.id}">View</button>
+    </div>
+  </div>
+</div>`;
+}
+function initCatalogInteractions() {
+ document.getElementById('search').addEventListener('input', e => { state.query=e.target.value; renderCatalog(); });
+ document.querySelectorAll('[data-category]').forEach(button => button.addEventListener('click', () => { state.category=button.dataset.category; renderCatalog(); }));
+}
+function addToCart(id) {
+ const product = products.find(p=>p.id===id);
+ if (!product) return;
+ const item = cart[id] || {...product, quantity:0};
+ item.quantity +=1;
+ cart[id]=item;
+ persistCart();
+ renderStatus(`${product.title} added to cart`);
+ if(location.hash.startsWith('#cart')) renderCart();
+}
+function persistCart() { localStorage.setItem('shopflux-cart', JSON.stringify(cart)); }
+function renderStatus(message='Ready') { document.getElementById('status').innerHTML=`<div class="badge">${message}</div>`; setTimeout(()=>{ if(document.getElementById('status')?.innerText===message) document.getElementById('status').innerHTML=''; },2200); }
+function render() { renderHeader(); const route = location.hash.slice(1).split('/')[0] || 'home'; (routes[route]||renderHome)(); }
+document.body.addEventListener('click', e => {
+ const link = e.target.closest('[data-link]');
+ if(link){ e.preventDefault(); location.hash = link.getAttribute('data-link'); }
+});
+window.addEventListener('hashchange', render);
+window.addEventListener('load', () => { if(!location.hash) location.hash='#home'; render(); });
+</script>
+</body>
+</html>
